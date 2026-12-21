@@ -393,10 +393,22 @@ export function createStyleSheetModifier(): StyleSheetModifier {
             asyncDeclarations.delete(key);
         }
 
+        // One rule can contain hundreds of variables,
+        // so it should be rebuilt once after all their types are resolved.
+        const staleVarRules = new Map<ReadyStyleRule, RuleInfo>();
+
         function rebuildVarRule(key: number) {
-            const {rule, target, index} = varDeclarations.get(key)!;
-            target.deleteRule(index);
-            setRule(target, index, rule);
+            const info = varDeclarations.get(key)!;
+            staleVarRules.set(info.rule, info);
+            variablesStore.afterTypeChange(rebuildStaleVarRules);
+        }
+
+        function rebuildStaleVarRules() {
+            staleVarRules.forEach(({rule, target, index}) => {
+                target.deleteRule(index);
+                setRule(target, index, rule);
+            });
+            staleVarRules.clear();
         }
 
         buildStyleSheet();

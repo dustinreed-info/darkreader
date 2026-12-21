@@ -41,6 +41,7 @@ export class VariablesStore {
     private initialVarTypes = new Map<string, number>();
     private changedTypeVars = new Set<string>();
     private typeChangeSubscriptions = new Map<string, Set<() => void>>();
+    private typeChangeTasks = new Set<() => void>();
     private unstableVarValues = new Map<string, string>();
     private varFilterTypes = new Map<string, FilterType>();
     private notifyingVarFilterTypes = new Set<string>();
@@ -60,6 +61,7 @@ export class VariablesStore {
         this.initialVarTypes.clear();
         this.changedTypeVars.clear();
         this.typeChangeSubscriptions.clear();
+        this.typeChangeTasks.clear();
         this.unstableVarValues.clear();
         this.varFilterTypes.clear();
         this.notifyingVarFilterTypes.clear();
@@ -150,6 +152,17 @@ export class VariablesStore {
             }
         });
         this.changedTypeVars.clear();
+        this.runTypeChangeTasks();
+    }
+
+    // Runs the task once, after all the listeners are notified
+    afterTypeChange(task: () => void): void {
+        this.typeChangeTasks.add(task);
+    }
+
+    private runTypeChangeTasks() {
+        this.typeChangeTasks.forEach((task) => task());
+        this.typeChangeTasks.clear();
     }
 
     getModifierForVariable(options: {
@@ -392,6 +405,7 @@ export class VariablesStore {
             this.notifyingVarFilterTypes.add(varName);
             subs.forEach((callback) => callback());
             this.notifyingVarFilterTypes.delete(varName);
+            this.runTypeChangeTasks();
         }
     }
 
