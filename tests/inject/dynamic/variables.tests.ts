@@ -1098,6 +1098,31 @@ describe('CSS VARIABLES OVERRIDE', () => {
         expect(getComputedStyle(container.querySelector('h1')!).backgroundColor).toBe('rgb(0, 102, 0)');
     });
 
+    it('should rebuild a rule once when types of its variables are resolved together', async () => {
+        container.innerHTML = multiline(
+            '<style>',
+            '    h2 { color: green; }',
+            '    :root { --bg: white; --text: black; --border: red; }',
+            '</style>',
+            '<h1>Several variables in <strong>one rule</strong>!</h1>',
+        );
+        createOrUpdateDynamicTheme(theme, null, false);
+
+        const override = container.querySelector('.darkreader--sync') as HTMLStyleElement;
+        const insertRule = spyOn(override.sheet!, 'insertRule').and.callThrough();
+
+        const style = document.createElement('style');
+        style.textContent = 'h1 { background: var(--bg); color: var(--text); border: 1px solid var(--border); }';
+        container.append(style);
+        await timeout(50);
+
+        expect(insertRule).toHaveBeenCalledTimes(1);
+        const h1 = getComputedStyle(container.querySelector('h1')!);
+        expect(h1.backgroundColor).toBe('rgb(0, 0, 0)');
+        expect(h1.color).toBe('rgb(255, 255, 255)');
+        expect(h1.borderTopColor).toBe('rgb(179, 0, 0)');
+    });
+
     it('should not affect other declarations when variable type resolved', async () => {
         container.innerHTML = multiline(
             '<style>',
